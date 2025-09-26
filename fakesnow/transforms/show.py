@@ -195,7 +195,7 @@ SELECT
      '' as comment,
      '' as owner_role_type,
      1 as ordered
-WHERE 0 = 1; 
+WHERE 0 = 1;
 """
 
 
