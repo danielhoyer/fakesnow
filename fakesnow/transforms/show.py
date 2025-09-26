@@ -14,6 +14,7 @@ def fs_global_creation_sql() -> str:
         {SQL_CREATE_VIEW_SHOW_COLUMNS};
         {SQL_CREATE_VIEW_SHOW_DATABASES};
         {SQL_CREATE_VIEW_SHOW_FUNCTIONS};
+        {SQL_CREATE_VIEW_SHOW_SEQUENCES};
         {SQL_CREATE_VIEW_SHOW_SCHEMAS};
         {SQL_CREATE_VIEW_SHOW_PROCEDURES};
     """
@@ -177,6 +178,34 @@ def show_functions(expression: exp.Expression) -> exp.Expression:
     """
     if isinstance(expression, exp.Show) and expression.name.upper() == "FUNCTIONS":
         return sqlglot.parse_one("SELECT * FROM _fs_global._fs_information_schema._fs_show_functions", read="duckdb")
+
+    return expression
+
+
+SQL_CREATE_VIEW_SHOW_SEQUENCES = """
+create view if not exists _fs_global._fs_information_schema._fs_show_sequences as
+SELECT
+     'SEQUENCE_NAME' as name,
+     '' as database_name,
+     '' as schema_name,
+     1 as next_value,
+     1 as interval,
+     '1970-01-01 00:00:00 UTC'::timestamptz as created_on,
+     'fake' as owner,
+     '' as comment,
+     '' as owner_role_type,
+     1 as ordered
+WHERE 0 = 1; 
+"""
+
+
+def show_sequences(expression: exp.Expression) -> exp.Expression:
+    """Transform SHOW SEQUENCES.
+
+    See https://docs.snowflake.com/en/sql-reference/sql/show-sequences
+    """
+    if isinstance(expression, exp.Show) and expression.name.upper() == "SEQUENCES":
+        return sqlglot.parse_one("SELECT * FROM _fs_global._fs_information_schema._fs_show_sequences", read="duckdb")
 
     return expression
 
@@ -469,7 +498,7 @@ def show_tables_etc(
     if not (
         isinstance(expression, exp.Show)
         and (show := expression.name.upper())
-        and show in {"OBJECTS", "TABLES", "VIEWS"}
+        and show in {"OBJECTS", "TABLES", "VIEWS", "SEQUENCES"}
     ):
         return expression
 

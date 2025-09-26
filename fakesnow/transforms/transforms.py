@@ -1097,7 +1097,7 @@ def try_to_decimal(expression: exp.Expression) -> exp.Expression:
 
 
 def to_timestamp(expression: exp.Expression) -> exp.Expression:
-    """Transform to_timestamp, to_timestamp_ntz and casts to _fs_to_timestamp function.
+    """Transform to_timestamp, to_timestamp_ntz, to_timestamp_ltz and casts to _fs_to_timestamp function.
 
     See https://docs.snowflake.com/en/sql-reference/functions/to_timestamp
     """
@@ -1108,12 +1108,14 @@ def to_timestamp(expression: exp.Expression) -> exp.Expression:
             this="_fs_to_timestamp", expressions=[expression.this, expression.args.get("scale") or default_scale]
         )
     # to_timestamp used with a Column
-    elif isinstance(expression, exp.Anonymous) and expression.name.upper() in ["TO_TIMESTAMP", "TO_TIMESTAMP_NTZ"]:
+    elif (isinstance(expression, exp.Anonymous) and expression.name.upper() in
+          ["TO_TIMESTAMP", "TO_TIMESTAMP_NTZ", "TO_TIMESTAMP_LTZ"]):
         return exp.Anonymous(this="_fs_to_timestamp", expressions=[*expression.expressions, default_scale])
-    # casting to timestamp or timestamp_ntz
+    # casting to timestamp, timestamp_ntz or timestamp_ltz
     elif isinstance(expression, exp.Cast) and expression.to.this in (
         exp.DataType.Type.TIMESTAMP,
         exp.DataType.Type.TIMESTAMPNTZ,
+        exp.DataType.Type.TIMESTAMPLTZ,
     ):
         return exp.Anonymous(this="_fs_to_timestamp", expressions=[expression.this, default_scale])
 
@@ -1130,6 +1132,21 @@ def timestamp_ntz(expression: exp.Expression) -> exp.Expression:
 
     if isinstance(expression, exp.DataType) and expression.this == exp.DataType.Type.TIMESTAMPNTZ:
         return exp.DataType(this=exp.DataType.Type.TIMESTAMP)
+
+    return expression
+
+
+def timestamp_ltz(expression: exp.Expression) -> exp.Expression:
+    """Convert timestamp_ltz (snowflake) to timestamp (duckdb).
+
+    NB: timestamp_ltz defaults to nanosecond precision (ie: LTZ(9)). The duckdb equivalent is TIMESTAMPTZ.
+    We need to use microsecond precision (ie: LTZ(6)) here anyway since there is no timestamp in microsecond precision
+    and time zone information in DuckDB.
+    https://duckdb.org/docs/stable/sql/data_types/timestamp.html
+    """
+
+    if isinstance(expression, exp.DataType) and expression.this == exp.DataType.Type.TIMESTAMPLTZ:
+        return exp.DataType(this=exp.DataType.Type.TIMESTAMPTZ)
 
     return expression
 
@@ -1315,7 +1332,7 @@ def create_user(expression: exp.Expression) -> exp.Expression:
     return expression
 
 
-def alter_session_quoted_identifiers_ignore_case(expression: exp.Expression) -> exp.Expression:
+def alter_session(expression: exp.Expression) -> exp.Expression:
     """Handle ALTER SESSION quoted_identifiers_ignore_case.
 
     - SET ... = false      => NOP success
@@ -1344,6 +1361,14 @@ def alter_session_quoted_identifiers_ignore_case(expression: exp.Expression) -> 
                     and rhs.this is False
                 )
             )
+        ):
+            return SUCCESS_NOP
+
+        elif (
+            items
+            and isinstance(items[0], exp.SetItem)
+            and (ident := items[0].find(exp.Identifier))
+            and (ident.this.upper() == "AUTOCOMMIT")
         ):
             return SUCCESS_NOP
 

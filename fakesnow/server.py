@@ -71,6 +71,7 @@ async def login_request(request: Request) -> JSONResponse:
                     "databaseName": database,
                     "schemaName": schema,
                 },
+                "serverVersion": "7.32.1"
             },
             "success": True,
         }
