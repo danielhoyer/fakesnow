@@ -1108,8 +1108,11 @@ def to_timestamp(expression: exp.Expression) -> exp.Expression:
             this="_fs_to_timestamp", expressions=[expression.this, expression.args.get("scale") or default_scale]
         )
     # to_timestamp used with a Column
-    elif (isinstance(expression, exp.Anonymous) and expression.name.upper() in
-          ["TO_TIMESTAMP", "TO_TIMESTAMP_NTZ", "TO_TIMESTAMP_LTZ"]):
+    elif isinstance(expression, exp.Anonymous) and expression.name.upper() in [
+        "TO_TIMESTAMP",
+        "TO_TIMESTAMP_NTZ",
+        "TO_TIMESTAMP_LTZ",
+    ]:
         return exp.Anonymous(this="_fs_to_timestamp", expressions=[*expression.expressions, default_scale])
     # casting to timestamp, timestamp_ntz or timestamp_ltz
     elif isinstance(expression, exp.Cast) and expression.to.this in (
@@ -1361,10 +1364,7 @@ def alter_session(expression: exp.Expression) -> exp.Expression:
                     and rhs.this is False
                 )
             )
-        ):
-            return SUCCESS_NOP
-
-        elif (
+        ) or (
             items
             and isinstance(items[0], exp.SetItem)
             and (ident := items[0].find(exp.Identifier))
